@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>متابعة الحضور والغياب</title>
+  <style>
+    :root { --bg:#0f172a; --card:#111827; --muted:#94a3b8; --accent:#22c55e; --danger:#ef4444; --warn:#f59e0b; --primary:#3b82f6; --border:#1f2937; }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:#fff;font-family:"Tajawal", system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Noto Sans", Arial}
+    header{position:sticky;top:0;z-index:10;background:linear-gradient(180deg, rgba(17,24,39,.95), rgba(17,24,39,.85));backdrop-filter: blur(8px);border-bottom:1px solid var(--border)}
+    .container{max-width:1200px;margin:0 auto;padding:16px}
+    .title{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .title h1{margin:0;font-size:26px}
+    .clock{font-feature-settings:"tnum" on;letter-spacing:.5px;color:var(--muted)}
+    .grid{display:grid;gap:16px}
+    @media(min-width:1100px){.grid{grid-template-columns:320px 1fr}}
+
+    .card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;box-shadow:0 10px 20px rgba(0,0,0,.25)}
+    .card h2{margin:0 0 10px;font-size:18px;color:#e5e7eb}
+    label{font-size:13px;color:var(--muted)}
+    input, select, textarea{width:100%;background:#0b1220;color:#fff;border:1px solid var(--border);border-radius:12px;padding:10px;outline:none}
+    input:focus, select:focus, textarea:focus{border-color:#334155;box-shadow:0 0 0 3px rgba(59,130,246,.15)}
+    .row{display:flex;gap:8px}
+    .row>*{flex:1}
+
+    .btn{appearance:none;border:none;background:#1f2937;color:#fff;padding:10px 14px;border-radius:12px;cursor:pointer;border:1px solid var(--border);transition:transform .02s ease, filter .2s ease}
+    .btn:hover{filter:brightness(1.1)}
+    .btn:active{transform:translateY(1px)}
+    .btn.primary{background:var(--primary)}
+    .btn.success{background:var(--accent)}
+    .btn.danger{background:var(--danger)}
+    .btn.warn{background:var(--warn)}
+
+    table{width:100%;border-collapse:collapse;border:1px solid var(--border);overflow:hidden;border-radius:14px}
+    thead th{position:sticky;top:0;background:#0b1220;padding:10px;border-bottom:1px solid var(--border);text-align:center;font-weight:600;color:#e5e7eb}
+    tbody td{padding:8px;border-bottom:1px solid var(--border);vertical-align:middle;text-align:center}
+    tbody tr:hover{background:#0b122033}
+
+    .status{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px}
+    .present{background:#065f46;color:#bbf7d0}
+    .absent{background:#7f1d1d;color:#fecaca}
+    .excused{background:#7c2d12;color:#fed7aa}
+
+    .muted{color:var(--muted);font-size:12px}
+    .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+    .badge{background:#0b1220;border:1px solid var(--border);border-radius:999px;padding:4px 8px;font-size:12px;color:#cbd5e1}
+    .spacer{flex:1}
+
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,.6);display:none;align-items:center;justify-content:center;padding:16px}
+    .modal{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;max-width:520px;width:100%}
+    .modal-backdrop.show{display:flex}
+
+    .login{min-height:100vh;display:grid;place-items:center;padding:24px}
+    .logo{font-weight:800;letter-spacing:.5px}
+
+    .sep{height:1px;background:var(--border);margin:12px 0}
+
+    @media print{
+      body{background:white;color:black}
+      header, aside, .no-print{display:none !important}
+      section{box-shadow:none;border:none}
+      table, th, td{border-color:#888;color:black}
+    }
+  </style>
+</head>
+<body>
+  <section id="login" class="login">
+    <div class="card" style="max-width:420px;width:100%">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div class="logo">📚 متابعة الحضور والغياب</div>
+        <span class="muted">وضع محلي</span>
+      </div>
+      <p class="muted" style="margin:.5rem 0 0">أدخل كلمة السر للدخول.</p>
+      <label>كلمة السر</label>
+      <input id="passwordInput" type="password" placeholder="••••••" />
+      <div class="row" style="margin-top:12px">
+        <button class="btn primary" onclick="appLogin()">دخول</button>
+        <button class="btn" onclick="togglePass()">إظهار/إخفاء</button>
+      </div>
+      <div class="sep"></div>
+      <div class="muted">كلمة السر الافتراضية: <b>0547329454</b></div>
+    </div>
+  </section>
+
+  <header id="appHeader" style="display:none">
+    <div class="container title">
+      <h1>متابعة الحضور والغياب</h1>
+      <div class="clock" id="clock"></div>
+    </div>
+  </header>
+
+  <main id="app" style="display:none">
+    <div class="container grid">
+      <aside class="card">
+        <h2>إضافة/تعديل طالب</h2>
+        <label>اسم الطالب</label>
+        <input id="studentName" placeholder="مثال: محمد علي" />
+        <label>رقم الجوال</label>
+        <input id="studentPhone" placeholder="05xxxxxxxx" />
+        <label>ملاحظات</label>
+        <textarea id="studentNote" rows="2" placeholder="مثال: سلوك ممتاز/يتأخر 5 دقائق"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="btn success" onclick="confirmAddOrUpdate()">حفظ (مع تأكيد)</button>
+          <button class="btn warn" onclick="resetForm()">تفريغ النموذج</button>
+        </div>
+        <div class="sep"></div>
+        <h2>بحث وخيارات</h2>
+        <input id="search" placeholder="بحث بالاسم أو الرقم" oninput="render()" />
+        <div class="toolbar" style="margin-top:8px">
+          <span class="badge">الطلاب: <span id="countAll">0</span></span>
+          <span class="badge">المحددون: <span id="countSelected">0</span></span>
+          <div class="spacer"></div>
+          <button class="btn" onclick="toggleSelectAll()">تحديد/إلغاء الكل</button>
+          <button class="btn" onclick="undo()">تراجع</button>
+        </div>
+        <div class="sep"></div>
+        <h2>الرسائل النصية SMS</h2>
+        <label>قالب الرسالة</label>
+        <textarea id="smsTemplate" rows="4">عزيزي/عزيزتي {name}، حالتك اليوم: {status} بتاريخ {date} الساعة {time}.</textarea>
+        <label>رابط الخدمة الخلفية (اختياري للإرسال الحقيقي)</label>
+        <input id="smsEndpoint" placeholder="https://example.com/send-sms" />
+        <div class="row" style="margin-top:8px">
+          <button class="btn primary" onclick="sendSMSSelected()">إرسال SMS للمحددِين</button>
+          <button class="btn" onclick="sendSMSPreview()">معاينة رسالة</button>
+        </div>
+        <div class="sep"></div>
+        <h2>التقارير</h2>
+        <div class="row">
+          <div>
+            <label>من تاريخ</label>
+            <input id="fromDate" type="date" />
+          </div>
+          <div>
+            <label>إلى تاريخ</label>
+            <input id="toDate" type="date" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" onclick="showReport()">عرض التقرير</button>
+          <button class="btn" onclick="printReport()">حفظ كـ PDF</button>
+        </div>
+        <div class="sep"></div>
+        <h2>نسخ احتياطي</h2>
+        <div class="row">
+          <button class="btn" onclick="exportJSON()">تصدير JSON</button>
+          <button class="btn" onclick="importJSON()">استيراد JSON</button>
+          <button class="btn" onclick="exportCSV()">تصدير CSV</button>
+        </div>
+        <div class="sep"></div>
+        <h2>الإعدادات</h2>
+        <label>تغيير كلمة السر</label>
+        <div class="row">
+          <input id="newPass" type="password" placeholder="كلمة سر جديدة" />
+          <button class="btn" onclick="changePassword()">تغيير</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn danger" onclick="logout()">تسجيل خروج</button>
+        </div>
+      </aside>
+
+      <section class="card">
+        <div class="toolbar">
+          <div class="spacer"></div>
+          <div class="muted">انقر على الحالة لتحديثها وتسجيل الوقت والتاريخ تلقائيًا</div>
+        </div>
+        <div style="overflow:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>تحديد</th>
+                <th>الاسم</th>
+                <th>الجوال</th>
+                <th>الملاحظات</th>
+                <th>الحالة</th>
+                <th>التاريخ</th>
+                <th>الوقت</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <div class="sep"></div>
+        <h2>السجل الزمني</h2>
+        <div id="log" class="muted" style="max-height:220px;overflow:auto"></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="dialogBackdrop">
+    <div class="modal">
+      <h2 id="dialogTitle">رسالة</h2>
+      <div id="dialogBody" class="muted"></div>
+      <div class="row" style="margin-top:12px;justify-content:flex-end">
+        <button class="btn primary" onclick="hideDialog()">حسناً</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_PASSWORD = "0547329454";
+    const state = {
+      students: [],
+      undoStack: [],
+      editingId: null,
+      password: localStorage.getItem('att_pass') || DEFAULT_PASSWORD,
+      loggedIn: sessionStorage.getItem('att_logged_in') === '1'
+    };
+
+    function nowParts(){
+      const d = new Date();
+      return { date: d.toLocaleDateString('ar-SA'), time: d.toLocaleTimeString('ar-SA',{hour12:false}) };
+    }
+    function tick(){
+      const d = new Date();
+      document.getElementById('clock').innerText = `${d.toLocaleDateString('ar-SA')} • ${d.toLocaleTimeString('ar-SA',{hour12:false})}`;
+    }
+    setInterval(tick, 1000); tick();
+
+    function save(){
+      localStorage.setItem('att_students', JSON.stringify(state.students));
+      localStorage.setItem('att_pass', state.password);
+    }
+    function load(){
+      try{ state.students = JSON.parse(localStorage.getItem('att_students')||'[]'); }catch{ state.students = []; }
+    }
+
+    function pushUndo(){ state.undoStack.push(JSON.stringify(state.students)); if(state.undoStack.length>30) state.undoStack.shift(); }
+    function undo(){ if(!state.undoStack.length) return toast('لا يوجد شيء للتراجع عنه'); const prev=state.undoStack.pop(); state.students=JSON.parse(prev); save(); render(); toast('تم التراجع'); }
+
+    function toast(msg){
+      document.getElementById('dialogTitle').innerText = 'إشعار';
+      document.getElementById('dialogBody').innerText = msg;
+      document.getElementById('dialogBackdrop').classList.add('show');
+    }
+    function hideDialog(){ document.getElementById('dialogBackdrop').classList.remove('show'); }
+
+    function showApp(){ document.getElementById('login').style.display='none'; document.getElementById('app').style.display='block'; document.getElementById('appHeader').style.display='block'; render(); }
+    function appLogin(){ const v=document.getElementById('passwordInput').value.trim(); if(v===state.password){ sessionStorage.setItem('att_logged_in','1'); state.loggedIn=true; showApp(); } else toast('كلمة السر غير صحيحة'); }
+    function togglePass(){ const i=document.getElementById('passwordInput'); i.type = i.type==='password'?'text':'password'; }
+    function logout(){ sessionStorage.removeItem('att_logged_in'); location.reload(); }
+    function changePassword(){ const np=document.getElementById('newPass').value.trim(); if(!np) return toast('أدخل كلمة سر جديدة'); pushUndo(); state.password=np; save(); toast('تم تغيير كلمة السر'); document.getElementById('newPass').value=''; }
+
+    function resetForm(){ state.editingId=null; ['studentName','studentPhone','studentNote'].forEach(id=>document.getElementById(id).value=''); }
+
+    function confirmAddOrUpdate(){
+      const name=document.getElementById('studentName').value.trim();
+      const phone=document.getElementById('studentPhone').value.trim();
+      const note=document.getElementById('studentNote').value.trim();
+      if(!name||!phone) return toast('يرجى إدخال الاسم ورقم الجوال');
+      if(state.editingId){ if(confirm('تأكيد تحديث بيانات الطالب؟')) addOrUpdateStudent(name,phone,note); }
+      else { if(confirm('تأكيد إضافة الطالب؟')) addOrUpdateStudent(name,phone,note); }
+    }
+
+    function addOrUpdateStudent(name,phone,note){
+      pushUndo();
+      if(state.editingId){
+        const s=state.students.find(x=>x.id===state.editingId);
+        if(s){ s.name=name; s.phone=phone; s.note=note; toast('تم تحديث الطالب'); }
+      } else {
+        const {date,time}=nowParts();
+        state.students.push({id:crypto.randomUUID(), name, phone, note, status:'-', date, time, selected:false});
+        toast('تمت إضافة الطالب');
+      }
+      save(); resetForm(); render();
+    }
+
+    function editStudent(id){ const s=state.students.find(x=>x.id===id); if(!s) return; state.editingId=id; document.getElementById('studentName').value=s.name; document.getElementById('studentPhone').value=s.phone; document.getElementById('studentNote').value=s.note||''; }
+
+    function confirmDelete(id){ if(!confirm('تأكيد حذف الطالب؟')) return; pushUndo(); state.students=state.students.filter(x=>x.id!==id); save(); render(); toast('تم حذف الطالب'); }
+
+    function setStatus(id,status){ const s=state.students.find(x=>x.id===id); if(!s) return; pushUndo(); const {date,time}=nowParts(); s.status=status; s.date=date; s.time=time; logAction(`${s.name} → ${labelOf(status)} (${date} ${time})`); save(); render(); }
+
+    function labelOf(st){ if(st==='present') return 'حضور'; if(st==='absent') return 'غياب'; if(st==='excused') return 'استئذان'; return '-'; }
+
+    function toggleSelect(id){ const s=state.students.find(x=>x.id===id); if(!s) return; s.selected=!s.selected; save(); renderCounts(); }
+    function toggleSelectAll(){ const allSel=state.students.every(x=>x.selected); state.students.forEach(x=>x.selected=!allSel); save(); render(); }
+
+    function renderCounts(){ document.getElementById('countAll').innerText = state.students.length; document.getElementById('countSelected').innerText = state.students.filter(s=>s.selected).length; }
+
+    function render(){
+      const q=(document.getElementById('search')?.value||'').toLowerCase();
+      const tbody=document.getElementById('tbody'); tbody.innerHTML='';
+      const rows=state.students.filter(s=>(`${s.name}${s.phone}${s.note||''}`).toLowerCase().includes(q));
+      rows.forEach((s,idx)=>{
+        const tr=document.createElement('tr');
+        tr.innerHTML=`
+          <td>${idx+1}</td>
+          <td><input type="checkbox" ${s.selected?'checked':''} onchange="toggleSelect('${s.id}')"/></td>
+          <td>${escapeHTML(s.name)}</td>
+          <td><a href="tel:${s.phone}" class="muted">${s.phone}</a></td>
+          <td>${escapeHTML(s.note||'')}</td>
+          <td><span class="status ${s.status}">${labelOf(s.status)}</span></td>
+          <td>${s.date||'-'}</td>
+          <td>${s.time||'-'}</td>
+          <td>
+            <button class="btn success" onclick="setStatus('${s.id}','present')">حضور</button>
+            <button class="btn warn" onclick="setStatus('${s.id}','excused')">استئذان</button>
+            <button class="btn danger" onclick="setStatus('${s.id}','absent')">غياب</button>
+            <button class="btn" onclick="editStudent('${s.id}')">تعديل</button>
+            <button class="btn danger" onclick="confirmDelete('${s.id}')">حذف</button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+      renderCounts();
+    }
+
+    function escapeHTML(str){ return (str||'').toString().replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;","\"":"&quot;"}[c])); }
+
+    function logAction(text){ const box=document.getElementById('log'); const {date,time}=nowParts(); const line=document.createElement('div'); line.textContent=`[${date} ${time}] ${text}`; box.prepend(line); }
+
+    function exportJSON(){ const data={students:state.students, exportedAt:new Date().toISOString()}; download('attendance.json', JSON.stringify(data,null,2)); }
+    function importJSON(){
+      const inp=document.createElement('input'); inp.type='file'; inp.accept='.json,application/json';
+      inp.onchange=()=>{ const file=inp.files[0]; if(!file) return; const r=new FileReader(); r.onload=()=>{ try{ const data=JSON.parse(r.result); if(Array.isArray(data.students)){ pushUndo(); state.students=data.students; save(); render(); toast('تم الاستيراد'); } else toast('ملف غير صالح'); } catch(e){ toast('تعذر قراءة الملف'); } }; r.readAsText(file); };
+      inp.click();
+    }
+    function exportCSV(){ const lines=['الاسم,الجوال,الملاحظات,الحالة,التاريخ,الوقت']; state.students.forEach(s=>{ lines.push(`${csv(s.name)},${csv(s.phone)},${csv(s.note||'')},${csv(labelOf(s.status))},${csv(s.date||'')},${csv(s.time||'')}`); }); download('attendance.csv', lines.join('\n')); }
+    function csv(v){ v=(v||'').toString().replaceAll('"','""'); return `"${v}"`; }
+    function download(filename,content){ const blob=new Blob([content],{type:'text/plain;charset=utf-8'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; a.click(); URL.revokeObjectURL(url); }
+
+    function templateFor(student){ const {date,time}=nowParts(); return (document.getElementById('smsTemplate').value||'').replaceAll('{name}',student.name).replaceAll('{status}',labelOf(student.status)).replaceAll('{date}',date).replaceAll('{time}',time); }
+    async function sendSMSSelected(){
+      const selected=state.students.filter(s=>s.selected);
+      if(!selected.length) return toast('حدد طالبًا واحدًا على الأقل');
+      if(!confirm(`سيتم إرسال رسالة إلى ${selected.length} رقم. متابعة؟`)) return;
+      const endpoint=(document.getElementById('smsEndpoint').value||'').trim();
+      if(!endpoint){ selected.forEach(s=>logAction(`(محاكاة SMS) إلى ${s.phone}: "${templateFor(s)}"`)); toast('محاكاة فقط (لا يوجد خادم).'); return; }
+      let ok=0,fail=0; for(const s of selected){ try{ const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:s.phone,message:templateFor(s)})}); if(res.ok){ok++; logAction(`(SMS) تم الإرسال إلى ${s.phone}`);} else {fail++; logAction(`(SMS) فشل إلى ${s.phone}`);} }catch(e){fail++; logAction(`(SMS) خطأ إلى ${s.phone}`);} }
+      toast(`اكتمل الإرسال. ناجحة: ${ok} / فاشلة: ${fail}`);
+    }
+    function sendSMSPreview(){ const s=state.students.find(x=>x.selected)||state.students[0]; if(!s) return toast('أضف طالبًا وحدده أولًا'); toast(`إلى: ${s.phone}\n---\n${templateFor(s)}`); }
+
+    function filterByDateRange(list){
+      const f=document.getElementById('fromDate').value; const t=document.getElementById('toDate').value;
+      if(!f && !t) return list;
+      const fms = f ? new Date(f).setHours(0,0,0,0) : -Infinity;
+      const tms = t ? new Date(t).setHours(23,59,59,999) : Infinity;
+      return list.filter(s=>{ if(!s.date) return false; let iso; if(s.date.includes('-')) { iso=new Date(s.date); } else { const parts=s.date.split('/').map(Number); if(parts.length===3){ iso=new Date(parts[2], parts[1]-1, parts[0]); } else { iso=new Date(s.date); } } const ms=iso.getTime(); return ms>=fms && ms<=tms; });
+    }
+
+    function computeSummary(list){ const total=list.length; const present=list.filter(s=>s.status==='present').length; const absent=list.filter(s=>s.status==='absent').length; const excused=list.filter(s=>s.status==='excused').length; return {total,present,absent,excused}; }
+    function showReport(){ const subset=filterByDateRange(state.students); const s=computeSummary(subset); toast(`التقرير:\nالعدد: ${s.total}\nحضور: ${s.present}\nغياب: ${s.absent}\nاستئذان: ${s.excused}`); }
+
+    function printReport(){
+      const subset=filterByDateRange(state.students); const s=computeSummary(subset); const {date,time}=nowParts();
+      const html=`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"/><title>تقرير الحضور</title>
+      <style>body{font-family:Tajawal,Arial;padding:24px} h1{margin:0 0 8px} table{width:100%;border-collapse:collapse;margin-top:12px} th,td{border:1px solid #999;padding:6px;text-align:center} .muted{color:#555}</style>
+      </head><body>
+      <h1>تقرير الحضور</h1>
+      <div class="muted">تاريخ الإنشاء: ${date} ${time}</div>
+      <div class="muted">المدى: ${(document.getElementById('fromDate').value||'—')} → ${(document.getElementById('toDate').value||'—')}</div>
+      <h3>الإحصائيات</h3>
+      <ul>
+        <li>إجمالي السجلات: ${s.total}</li>
+        <li>حضور: ${s.present}</li>
+        <li>غياب: ${s.absent}</li>
+        <li>استئذان: ${s.excused}</li>
+      </ul>
+      <table>
+        <thead><tr><th>#</th><th>الاسم</th><th>الجوال</th><th>الملاحظات</th><th>الحالة</th><th>التاريخ</th><th>الوقت</th></tr></thead>
+        <tbody>
+        ${subset.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHTML(r.name)}</td><td>${r.phone}</td><td>${escapeHTML(r.note||'')}</td><td>${labelOf(r.status)}</td><td>${r.date||''}</td><td>${r.time||''}</td></tr>`).join('')}
+        </tbody>
+      </table>
+      <script>window.print();</script>
+      </body></html>`;
+      const win=window.open('','_blank'); win.document.write(html); win.document.close();
+    }
+
+    load();
+    if(!state.students.length){
+      const {date,time}=nowParts();
+      state.students=[
+        {id:crypto.randomUUID(), name:'أحمد علي', phone:'0511111111', note:'', status:'-', date, time, selected:false},
+        {id:crypto.randomUUID(), name:'سارة محمد', phone:'0522222222', note:'', status:'-', date, time, selected:false},
+        {id:crypto.randomUUID(), name:'خالد ناصر', phone:'0533333333', note:'', status:'-', date, time, selected:false},
+      ];
+      save();
+    }
+    if(state.loggedIn) { showApp(); } else { document.getElementById('login').style.display='grid'; }
+  </script>
+</body>
+</html>
